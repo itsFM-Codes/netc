@@ -98,6 +98,22 @@ a lifetime that fits how quickly clients need to see updates. Library
 callers can set `cache_revision` and `cache_max_age_seconds` in
 `netc_http_options` for either a memory-backed or file-backed response.
 
+### Serve precompressed text
+
+```sh
+gzip -n -k ./payload.txt
+./netc-http 1 8 ./payload.txt release-1 300 --gzip ./payload.txt.gz
+curl --compressed http://127.0.0.1:8000/
+```
+
+Generate the gzip file from the original and keep both files immutable
+while NetC runs. NetC serves the compressed bytes to clients that prefer
+gzip and can still serve the original. Compression runs when you generate
+the file. The responses vary on `Accept-Encoding` and use separate ETags,
+so each encoding revalidates independently. Change the revision whenever
+either file's bytes change. Library callers can set `gzip_path` in
+`netc_http_options` when calling `netc_http_start_file`.
+
 ### Local measurements
 
 Linux under WSL with libmicrohttpd 1.0.11, a 13-byte response, and 64
@@ -122,6 +138,14 @@ file-backed response averaged about 3.0 GiB/s and 7.8 ms of server CPU per
 completed response, versus 2.3 GiB/s and 13.6 ms from the heap buffer.
 Process RSS after a warm-up download was about 1.9 MiB and 33.8 MiB,
 respectively. The file-backed measurement excludes the OS page cache.
+
+Serving the same synthetic text records with gzip reduced the response body
+from 9.32 MiB to 0.96 MiB. With one worker, eight keep-alive connections, and
+two five-second loopback runs per encoding, throughput averaged 340
+requests/sec for the original file and 2,584 requests/sec for gzip. Server
+CPU per completed response averaged 2.87 ms and 0.38 ms, respectively.
+The load generator measured transfer. A separate client check decompressed
+the response and compared it byte for byte with the original.
 
 For a public deployment, publish the loopback endpoint through a maintained
 TLS reverse proxy. Configure a total header deadline, connection and request

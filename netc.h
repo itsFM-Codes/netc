@@ -75,13 +75,15 @@ struct netc_http_options {
     const char *cache_revision;
     /* Private cache lifetime. Zero with a revision requires revalidation. */
     unsigned int cache_max_age_seconds;
+    /* For netc_http_start_file, an optional gzip copy of the original file. */
+    const char *gzip_path;
 };
 
 struct netc_http_server *netc_http_start_with_options(
     int port, const void *body, int size, const struct netc_http_options *options);
 
 /* Serve one local regular file at GET/HEAD / as plain text.
- * The file is opened at startup and must stay immutable until stop returns.
+ * Files are opened at startup and must stay immutable until stop returns.
  * The path comes from the caller. HTTP requests cannot select files.
  */
 struct netc_http_server *netc_http_start_file(

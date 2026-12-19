@@ -9,6 +9,7 @@
 #include "netc.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -91,11 +92,19 @@ static unsigned int parse_option(const char *text, unsigned int min, unsigned in
 
 int main(int argc, char **argv)
 {
+    const char *gzip_path = NULL;
+    if (argc >= 3 && strcmp(argv[argc - 2], "--gzip") == 0) {
+        gzip_path = argv[argc - 1];
+        argc -= 2;
+    }
+
     unsigned int workers = argc > 1 ? parse_option(argv[1], 1, 64) : 1;
     unsigned int pool_kib = argc > 2 ? parse_option(argv[2], 4, 64) : 8;
     unsigned int max_age = argc > 5 ? parse_option(argv[5], 1, 2147483647u) : 0;
-    if (argc > 6 || !workers || !pool_kib || (argc > 5 && !max_age)) {
-        fprintf(stderr, "Usage: %s [workers (1-64)] [pool KiB (4-64)] [file [revision [max-age]]]\n",
+    if (argc > 6 || !workers || !pool_kib || (argc > 5 && !max_age) ||
+        (gzip_path && (argc < 4 || !*gzip_path))) {
+        fprintf(stderr, "Usage: %s [workers (1-64)] [pool KiB (4-64)] "
+                        "[file [revision [max-age]]] [--gzip file.gz]\n",
                 argv[0]);
         return 1;
     }
@@ -107,7 +116,8 @@ int main(int argc, char **argv)
 #endif
         .borrow_body = 1,
         .cache_revision = argc > 4 ? argv[4] : NULL,
-        .cache_max_age_seconds = max_age
+        .cache_max_age_seconds = max_age,
+        .gzip_path = gzip_path
     };
 
     if (!prepare_shutdown()) {
@@ -125,6 +135,9 @@ int main(int argc, char **argv)
         fflush(stdout);
         success = wait_for_shutdown();
         netc_http_stop(server);
+    } else if (gzip_path) {
+        fprintf(stderr, "Failed to serve %s with gzip file %s on 127.0.0.1:8000\n",
+                argv[3], gzip_path);
     } else if (argc >= 4) {
         fprintf(stderr, "Failed to serve %s on 127.0.0.1:8000\n", argv[3]);
     } else {
